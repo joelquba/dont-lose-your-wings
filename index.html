@@ -51,6 +51,12 @@
       cursor: pointer;
     }
 
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none !important;
+    }
+
     ::selection {
       background: var(--accent);
       color: var(--ink);
@@ -453,6 +459,8 @@
       display: flex;
       justify-content: space-between;
       align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 16px;
       margin-bottom: 24px;
     }
     .section-toolbar h2 {
@@ -465,8 +473,14 @@
       color: var(--muted);
       font-size: 12px;
     }
+    .toolbar-filters {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
     .search-box {
-      width: 310px;
+      width: 260px;
       min-height: 44px;
       display: flex;
       align-items: center;
@@ -484,6 +498,19 @@
       color: var(--ink);
       font-size: 13px;
       background: transparent;
+    }
+    .filter-control {
+      min-height: 44px;
+      padding: 0 14px;
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      color: var(--ink);
+      font-size: 13px;
+      outline: none;
+    }
+    .filter-control:focus {
+      border-color: #789477;
     }
     .trip-grid {
       display: grid;
@@ -837,6 +864,10 @@
       border: 1px solid var(--line);
       border-radius: 14px;
     }
+    .planner-form.editing {
+      border-color: #789477;
+      box-shadow: 0 0 0 3px rgba(120, 148, 119, 0.14);
+    }
     .planner-form > .field:first-child,
     .planner-form > .field:nth-child(2),
     .planner-form > .form-row {
@@ -845,16 +876,15 @@
     .planner-form .form-row {
       display: grid;
     }
-    .planner-form .form-submit {
-      grid-column: 2;
-      align-self: end;
+    .form-buttons-group {
+      grid-column: 1 / -1;
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      align-items: center;
     }
     .planner-column:nth-child(2) .planner-form > .field {
       grid-column: 1 / -1;
-    }
-    .planner-column:nth-child(2) .planner-form .form-submit {
-      grid-column: 1 / -1;
-      justify-self: end;
     }
     .item-list {
       display: flex;
@@ -916,9 +946,27 @@
     .list-card-side strong {
       font-size: 14px;
     }
-    .list-card-side button,
-    .delete-text {
+    .card-inline-actions {
       display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .edit-text {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border: 0;
+      padding: 0;
+      background: none;
+      color: #264f41;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .edit-text:hover {
+      text-decoration: underline;
+    }
+    .delete-text {
+      display: inline-flex;
       align-items: center;
       gap: 5px;
       border: 0;
@@ -952,7 +1000,7 @@
       align-items: flex-start;
       padding: 16px 17px;
     }
-    .place-card > div {
+    .place-card > div:first-child {
       min-width: 0;
     }
     .place-card h3 {
@@ -984,10 +1032,6 @@
     .category-oci {
       background: #e2eff5;
       color: #36657c;
-    }
-    .delete-text {
-      flex: none;
-      margin-top: 3px;
     }
 
     /* ADMIN PAGE */
@@ -1204,7 +1248,12 @@
         flex-direction: column;
         gap: 18px;
       }
-      .search-box {
+      .toolbar-filters {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .search-box,
+      .filter-control {
         width: 100%;
       }
       .trip-grid {
@@ -1234,8 +1283,7 @@
       .planner-form {
         grid-template-columns: 1fr;
       }
-      .planner-form > *,
-      .planner-form .form-submit {
+      .planner-form > * {
         grid-column: 1 / -1 !important;
       }
       .list-card {
@@ -1283,7 +1331,7 @@
   </style>
 </head>
 <body>
-  <div id="alert-box" class="toast-banner toast-danger d-none" role="alert">
+  <div id="alert-box" class="toast-banner toast-danger d-none" role="alert" aria-live="polite">
     <span id="alert-text"></span>
     <button type="button" class="toast-close" id="alert-close" aria-label="Tancar avís">×</button>
   </div>
@@ -1303,7 +1351,7 @@
           </span>
         </button>
       </div>
-      <nav>
+      <nav aria-label="Navegació principal">
         <button id="btn-nav-admin" class="admin-link d-none" type="button">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
           Administració
@@ -1400,24 +1448,34 @@
             <h2>Els meus viatges</h2>
             <span id="trips-counter">0 aventures guardades</span>
           </div>
-          <label class="search-box">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
-            <input id="search-destinacio" placeholder="Cerca per destinació..." />
-          </label>
+          <div class="toolbar-filters">
+            <label class="search-box">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+              <input id="search-destinacio" placeholder="Cerca per destinació o títol..." />
+            </label>
+            <select id="filter-status" class="filter-control" aria-label="Filtrar per estat">
+              <option value="tots">Tots els estats</option>
+              <option value="propers">Pròxims</option>
+              <option value="curs">En curs</option>
+              <option value="finalitzats">Finalitzats</option>
+            </select>
+            <input id="filter-date" type="date" class="filter-control" aria-label="Filtrar per data" title="Filtra els viatges que inclouen aquesta data" />
+            <button id="btn-clear-trip-filters" type="button" class="button button-ghost d-none">Netejar</button>
+          </div>
         </div>
 
         <div id="viatges-list" class="trip-grid"></div>
         <div id="viatges-empty" class="empty-state d-none">
           <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2Z"/></svg>
           <h3>No hem trobat cap viatge</h3>
-          <p>Prova una altra destinació o crea una aventura nova amb "+ Nou viatge".</p>
+          <p>Prova una altra destinació, data o crea una aventura nova amb "+ Nou viatge".</p>
         </div>
       </section>
     </main>
 
     <!-- MODAL CREAR / EDITAR VIATGE -->
     <div id="viatge-modal" class="modal-backdrop d-none">
-      <section class="modal" role="dialog" aria-modal="true">
+      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="form-title">
         <div class="modal-head">
           <div>
             <span id="modal-eyebrow" class="eyebrow">NOU VIATGE</span>
@@ -1449,7 +1507,7 @@
           </div>
           <div class="modal-actions">
             <button id="btn-cancel-form" type="button" class="button button-ghost">Cancel·lar</button>
-            <button type="submit" class="button button-dark">
+            <button id="btn-save-trip" type="submit" class="button button-dark">
               <span id="btn-save-trip-label">Crear viatge</span>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
             </button>
@@ -1527,13 +1585,14 @@
           </div>
 
           <form id="allotjament-form" class="planner-form">
+            <input type="hidden" id="allot-id" />
             <label class="field">
               <span>Nom</span>
-              <input id="allot-nom" type="text" required placeholder="Nom de l’allotjament" />
+              <input id="allot-nom" type="text" maxlength="150" required placeholder="Nom de l’allotjament" />
             </label>
             <label class="field">
               <span>Adreça</span>
-              <input id="allot-adreca" type="text" required placeholder="Carrer, número, localitat" />
+              <input id="allot-adreca" type="text" maxlength="200" required placeholder="Carrer, número, localitat" />
             </label>
             <div class="form-row">
               <label class="field">
@@ -1549,10 +1608,13 @@
               <span>Preu total €</span>
               <input id="allot-preu" type="number" step="0.01" min="0" required placeholder="0,00" value="0.00" />
             </label>
-            <button class="button button-dark form-submit" type="submit">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
-              Afegir allotjament
-            </button>
+            <div class="form-buttons-group">
+              <button id="btn-cancel-allot" type="button" class="button button-ghost d-none">Cancel·lar</button>
+              <button id="btn-submit-allot" class="button button-dark" type="submit">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+                <span id="btn-allot-label">Afegir allotjament</span>
+              </button>
+            </div>
           </form>
 
           <div id="allotjaments-list" class="item-list"></div>
@@ -1569,9 +1631,10 @@
           </div>
 
           <form id="lloc-form" class="planner-form">
+            <input type="hidden" id="lloc-id" />
             <label class="field">
               <span>Nom del lloc</span>
-              <input id="lloc-nom" type="text" required placeholder="Què no et vols perdre?" />
+              <input id="lloc-nom" type="text" maxlength="150" required placeholder="Què no et vols perdre?" />
             </label>
             <label class="field">
               <span>Categoria</span>
@@ -1585,12 +1648,15 @@
             </label>
             <label class="field">
               <span>Notes</span>
-              <textarea id="lloc-notes" placeholder="Horaris, reserves, idees..." rows="3"></textarea>
+              <textarea id="lloc-notes" maxlength="500" placeholder="Horaris, reserves, idees..." rows="3"></textarea>
             </label>
-            <button class="button button-dark form-submit" type="submit">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
-              Afegir lloc
-            </button>
+            <div class="form-buttons-group">
+              <button id="btn-cancel-lloc" type="button" class="button button-ghost d-none">Cancel·lar</button>
+              <button id="btn-submit-lloc" class="button button-dark" type="submit">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+                <span id="btn-lloc-label">Afegir lloc</span>
+              </button>
+            </div>
           </form>
 
           <div id="filter-row" class="filter-row">
@@ -1659,7 +1725,6 @@
       'https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=1400&q=85';
 
     const DESTINATION_PHOTOS = [
-      // Europa Occidental y Mediterráneo
       { keys: ['barcelona', 'sabadell', 'catalunya', 'cataluña'], url: 'https://images.unsplash.com/photo-1583422409516-2895a77efded?auto=format&fit=crop&w=1400&q=85' },
       { keys: ['madrid'], url: 'https://images.unsplash.com/photo-1539037116277-4db20889f2d4?auto=format&fit=crop&w=1400&q=85' },
       { keys: ['sevilla', 'andalucia', 'andalucía', 'puerto de santa maria', 'puerto de santa maría'], url: 'https://images.unsplash.com/photo-1558642452-9d2a7deb7f62?auto=format&fit=crop&w=1400&q=85' },
@@ -1685,14 +1750,10 @@
       { keys: ['estocolm', 'estocolmo', 'stockholm', 'suècia', 'suecia', 'oslo', 'noruega', 'helsinki', 'finlandia', 'finlàndia', 'islandia', 'islàndia', 'reikiavik'], url: 'https://images.unsplash.com/photo-1476610182048-b716b8518aae?auto=format&fit=crop&w=1400&q=85' },
       { keys: ['atenes', 'atenas', 'athens', 'gretsia', 'grecia', 'santorini', 'mykonos', 'creta', 'croacia', 'croàcia', 'dubrovnik'], url: 'https://images.unsplash.com/photo-1570077188670-e3a8d69ac5ff?auto=format&fit=crop&w=1400&q=85' },
       { keys: ['estambul', 'istanbul', 'turquia', 'turquía', 'capadocia'], url: 'https://images.unsplash.com/photo-1524231757912-21f4fe3a7200?auto=format&fit=crop&w=1400&q=85' },
-
-      // Amèrica
       { keys: ['nova york', 'nueva york', 'new york', 'nyc', 'manhattan', 'brooklyn'], url: 'https://images.unsplash.com/photo-1496442226666-8d4d0e62e6e9?auto=format&fit=crop&w=1400&q=85' },
       { keys: ['los angeles', 'san francisco', 'california', 'califòrnia', 'miami', 'chicago', 'boston', 'las vegas', 'estats units', 'estados unidos', 'usa', 'toronto', 'vancouver', 'montreal', 'canada', 'canadà'], url: 'https://images.unsplash.com/photo-1501594907352-04cda38ebc29?auto=format&fit=crop&w=1400&q=85' },
       { keys: ['rio de janeiro', 'río de janeiro', 'florianopolis', 'florianópolis', 'sao paulo', 'são paulo', 'salvador', 'brasil', 'brazil'], url: 'https://images.unsplash.com/photo-1483729558449-99ef09a8c325?auto=format&fit=crop&w=1400&q=85' },
       { keys: ['buenos aires', 'argentina', 'patagonia', 'patagònia', 'santiago', 'xile', 'chile', 'lima', 'cusco', 'peru', 'perú', 'bogota', 'medellin', 'colombia', 'colòmbia', 'mexico', 'méxico', 'mèxic', 'cancun', 'cancún', 'costa rica'], url: 'https://images.unsplash.com/photo-1589909279427-2f6919f7f519?auto=format&fit=crop&w=1400&q=85' },
-
-      // Àsia, Oceania i Àfrica
       { keys: ['kyoto', 'kioto', 'tokyo', 'tokio', 'osaka', 'japo', 'japó', 'japón', 'japan'], url: 'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=1400&q=85' },
       { keys: ['seul', 'seúl', 'seoul', 'corea', 'busan'], url: 'https://images.unsplash.com/photo-1517154421773-0529f29ea451?auto=format&fit=crop&w=1400&q=85' },
       { keys: ['bangkok', 'tailandia', 'tailàndia', 'thailand', 'bali', 'indonesia', 'indonèsia', 'vietnam', 'hanoi', 'singapur', 'singapore'], url: 'https://images.unsplash.com/photo-1537996194471-e657df975ab4?auto=format&fit=crop&w=1400&q=85' },
@@ -1730,23 +1791,23 @@
       const diffDays = Math.round((startMidnight - todayMidnight) / 86400000);
 
       if (diffDays > 1) {
-        return { text: `Falten ${diffDays} dies`, past: false };
+        return { text: `Falten ${diffDays} dies`, past: false, status: 'propers' };
       }
       if (diffDays === 1) {
-        return { text: 'Demà', past: false };
+        return { text: 'Demà', past: false, status: 'propers' };
       }
       if (diffDays === 0) {
-        return { text: 'Avui comença', past: false };
+        return { text: 'Avui comença', past: false, status: 'curs' };
       }
 
       if (endStr) {
         const [ey, em, ed] = endStr.split('-').map(Number);
         const endMidnight = new Date(ey, em - 1, ed).getTime();
         if (todayMidnight <= endMidnight) {
-          return { text: 'En curs', past: false };
+          return { text: 'En curs', past: false, status: 'curs' };
         }
       }
-      return { text: 'Finalitzat', past: true };
+      return { text: 'Finalitzat', past: true, status: 'finalitzats' };
     }
 
     const alertBox = document.getElementById('alert-box');
@@ -1765,19 +1826,30 @@
     const viatgeModal = document.getElementById('viatge-modal');
     const viatgeForm = document.getElementById('viatge-form');
     const searchInput = document.getElementById('search-destinacio');
+    const filterStatusSelect = document.getElementById('filter-status');
+    const filterDateInput = document.getElementById('filter-date');
+    const btnClearTripFilters = document.getElementById('btn-clear-trip-filters');
 
     let currentSession = null;
     let isRegisterMode = false;
+    let allViatgesCache = [];
     let activeViatgeId = null;
+    let activeViatgeDates = { data_inicial: '', data_final: '' };
     let activeLlocsCache = [];
     let activeCategoryFilter = 'Totes';
+    let alertTimer = null;
 
     function showAlert(message, type = 'danger') {
+      if (alertTimer) clearTimeout(alertTimer);
       alertText.textContent = message;
       alertBox.className = `toast-banner toast-${type}`;
+      alertTimer = setTimeout(() => {
+        hideAlert();
+      }, 6000);
     }
 
     function hideAlert() {
+      if (alertTimer) clearTimeout(alertTimer);
       alertBox.className = 'toast-banner d-none';
       alertText.textContent = '';
     }
@@ -1796,7 +1868,6 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    // AUTH MODE TOGGLE (LOGIN <-> REGISTER)
     document.getElementById('btn-toggle-auth-mode').addEventListener('click', () => {
       hideAlert();
       isRegisterMode = !isRegisterMode;
@@ -1817,6 +1888,7 @@
     document.getElementById('auth-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       hideAlert();
+      const submitBtn = document.getElementById('btn-auth-submit');
       const nom = document.getElementById('auth-nom').value.trim();
       const email = document.getElementById('auth-email').value.trim();
       const password = document.getElementById('auth-password').value;
@@ -1825,19 +1897,24 @@
         return showAlert('La contrasenya ha de tenir com a mínim 8 caràcters.');
       }
 
-      if (isRegisterMode) {
-        const { error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: { data: { full_name: nom || email.split('@')[0] } }
-        });
-        if (error) return showAlert(error.message);
-        showAlert('Registre completat! Ja pots iniciar sessió.', 'success');
-        document.getElementById('btn-toggle-auth-mode').click();
-      } else {
-        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) return showAlert('Credencials incorrectes o compte no verificat.');
-        await updateUI(data.session);
+      submitBtn.disabled = true;
+      try {
+        if (isRegisterMode) {
+          const { error } = await supabase.auth.signUp({
+            email,
+            password,
+            options: { data: { full_name: nom || email.split('@')[0] } }
+          });
+          if (error) return showAlert(error.message);
+          showAlert('Registre completat! Ja pots iniciar sessió.', 'success');
+          document.getElementById('btn-toggle-auth-mode').click();
+        } else {
+          const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+          if (error) return showAlert('Credencials incorrectes o compte no verificat.');
+          await updateUI(data.session);
+        }
+      } finally {
+        submitBtn.disabled = false;
       }
     });
 
@@ -1869,7 +1946,7 @@
           'Content-Type': 'application/json'
         }
       };
-      if (body) opts.body = JSON.stringify(body);
+      if (body !== null) opts.body = JSON.stringify(body);
 
       const resp = await fetch(path, opts);
       const data = await resp.json().catch(() => ({}));
@@ -1897,6 +1974,7 @@
         viatgeForm.reset();
         document.getElementById('viatge-id').value = '';
       }
+      document.getElementById('viatge-destinacio').focus();
     }
 
     function closeModal() {
@@ -1911,6 +1989,39 @@
     viatgeModal.addEventListener('mousedown', (e) => {
       if (e.target === viatgeModal) closeModal();
     });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !viatgeModal.classList.contains('d-none')) {
+        closeModal();
+      }
+    });
+
+    function applyTripFiltersAndRender() {
+      const textQuery = searchInput.value.trim().toLowerCase();
+      const statusQuery = filterStatusSelect.value;
+      const dateQuery = filterDateInput.value;
+
+      const hasFilters = Boolean(textQuery || statusQuery !== 'tots' || dateQuery);
+      btnClearTripFilters.classList.toggle('d-none', !hasFilters);
+
+      const filtered = allViatgesCache.filter((v) => {
+        if (textQuery) {
+          const matchesText =
+            (v.destinacio || '').toLowerCase().includes(textQuery) ||
+            (v.titol || '').toLowerCase().includes(textQuery);
+          if (!matchesText) return false;
+        }
+        if (statusQuery !== 'tots') {
+          const info = getCountdownInfo(v.data_inicial, v.data_final);
+          if (!info || info.status !== statusQuery) return false;
+        }
+        if (dateQuery) {
+          if (dateQuery < v.data_inicial || dateQuery > v.data_final) return false;
+        }
+        return true;
+      });
+
+      renderViatges(filtered);
+    }
 
     function renderViatges(items) {
       viatgesList.innerHTML = '';
@@ -1989,10 +2100,9 @@
 
     async function loadViatges() {
       try {
-        const filtro = encodeURIComponent(searchInput.value.trim());
-        const query = filtro ? `?destinacio=${filtro}` : '';
-        const items = await apiRequest('GET', `/api/viatges${query}`);
-        renderViatges(items);
+        const items = await apiRequest('GET', '/api/viatges');
+        allViatgesCache = items || [];
+        applyTripFiltersAndRender();
       } catch (err) {
         showAlert(err.message);
       }
@@ -2016,6 +2126,7 @@
       e.preventDefault();
       hideAlert();
 
+      const saveBtn = document.getElementById('btn-save-trip');
       const id = document.getElementById('viatge-id').value;
       const titol = document.getElementById('viatge-titol').value.trim();
       const destinacio = document.getElementById('viatge-destinacio').value.trim();
@@ -2029,6 +2140,7 @@
         return showAlert('La data final ha de ser igual o posterior a la data inicial.');
       }
 
+      saveBtn.disabled = true;
       try {
         if (id) {
           await apiRequest('PUT', '/api/viatges', { id, titol, destinacio, data_inicial, data_final });
@@ -2041,10 +2153,74 @@
         await loadViatges();
       } catch (err) {
         showAlert(err.message);
+      } finally {
+        saveBtn.disabled = false;
       }
     });
 
-    searchInput.addEventListener('input', () => loadViatges());
+    searchInput.addEventListener('input', applyTripFiltersAndRender);
+    filterStatusSelect.addEventListener('change', applyTripFiltersAndRender);
+    filterDateInput.addEventListener('change', applyTripFiltersAndRender);
+    btnClearTripFilters.addEventListener('click', () => {
+      searchInput.value = '';
+      filterStatusSelect.value = 'tots';
+      filterDateInput.value = '';
+      applyTripFiltersAndRender();
+    });
+
+    // EDICIÓ D'ALLOTJAMENTS I LLOCS
+    function resetAllotjamentForm() {
+      const form = document.getElementById('allotjament-form');
+      form.reset();
+      form.classList.remove('editing');
+      document.getElementById('allot-id').value = '';
+      document.getElementById('allot-preu').value = '0.00';
+      document.getElementById('btn-allot-label').textContent = 'Afegir allotjament';
+      document.getElementById('btn-cancel-allot').classList.add('d-none');
+    }
+
+    function startEditAllotjament(allot) {
+      hideAlert();
+      const form = document.getElementById('allotjament-form');
+      form.classList.add('editing');
+      document.getElementById('allot-id').value = allot.id;
+      document.getElementById('allot-nom').value = allot.nom;
+      document.getElementById('allot-adreca').value = allot.adreca;
+      document.getElementById('allot-entrada').value = allot.data_entrada;
+      document.getElementById('allot-sortida').value = allot.data_sortida;
+      document.getElementById('allot-preu').value = Number(allot.preu).toFixed(2);
+      document.getElementById('btn-allot-label').textContent = 'Desar allotjament';
+      document.getElementById('btn-cancel-allot').classList.remove('d-none');
+      form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      document.getElementById('allot-nom').focus();
+    }
+
+    document.getElementById('btn-cancel-allot').addEventListener('click', resetAllotjamentForm);
+
+    function resetLlocForm() {
+      const form = document.getElementById('lloc-form');
+      form.reset();
+      form.classList.remove('editing');
+      document.getElementById('lloc-id').value = '';
+      document.getElementById('btn-lloc-label').textContent = 'Afegir lloc';
+      document.getElementById('btn-cancel-lloc').classList.add('d-none');
+    }
+
+    function startEditLloc(lloc) {
+      hideAlert();
+      const form = document.getElementById('lloc-form');
+      form.classList.add('editing');
+      document.getElementById('lloc-id').value = lloc.id;
+      document.getElementById('lloc-nom').value = lloc.nom_lloc;
+      document.getElementById('lloc-categoria').value = lloc.categoria || 'Cultura';
+      document.getElementById('lloc-notes').value = lloc.notes || '';
+      document.getElementById('btn-lloc-label').textContent = 'Desar lloc';
+      document.getElementById('btn-cancel-lloc').classList.remove('d-none');
+      form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      document.getElementById('lloc-nom').focus();
+    }
+
+    document.getElementById('btn-cancel-lloc').addEventListener('click', resetLlocForm);
 
     // DETALL DEL VIATGE
     function renderLlocsFiltered() {
@@ -2078,14 +2254,25 @@
           left.append(p);
         }
 
+        const actionsWrap = document.createElement('div');
+        actionsWrap.className = 'card-inline-actions';
+
+        const btnEdit = document.createElement('button');
+        btnEdit.type = 'button';
+        btnEdit.className = 'edit-text';
+        btnEdit.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 20 4.2-1 10.6-10.6a2 2 0 0 0-2.8-2.8L5.4 16.2 4 20Z"/><path d="m14.5 7.1 2.8 2.8"/></svg> Editar`;
+        btnEdit.addEventListener('click', () => startEditLloc(l));
+
         const btnDel = document.createElement('button');
         btnDel.type = 'button';
         btnDel.className = 'delete-text';
         btnDel.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/></svg> Eliminar`;
         btnDel.addEventListener('click', async () => {
           hideAlert();
+          if (!window.confirm(`Eliminar el lloc "${l.nom_lloc}"?`)) return;
           try {
             await apiRequest('DELETE', `/api/detall?recurs=lloc&id=${encodeURIComponent(l.id)}`);
+            if (document.getElementById('lloc-id').value === String(l.id)) resetLlocForm();
             showAlert('Lloc eliminat correctament.', 'success');
             await openDetail(activeViatgeId);
           } catch (err) {
@@ -2093,7 +2280,8 @@
           }
         });
 
-        card.append(left, btnDel);
+        actionsWrap.append(btnEdit, btnDel);
+        card.append(left, actionsWrap);
         container.append(card);
       }
     }
@@ -2110,9 +2298,16 @@
     async function openDetail(viatgeId) {
       hideAlert();
       activeViatgeId = viatgeId;
+      resetAllotjamentForm();
+      resetLlocForm();
       try {
         const data = await apiRequest('GET', `/api/detall?viatge_id=${encodeURIComponent(viatgeId)}`);
         showView('detail');
+
+        activeViatgeDates = {
+          data_inicial: data.viatge.data_inicial || '',
+          data_final: data.viatge.data_final || ''
+        };
 
         document.getElementById('detail-banner').style.backgroundImage = `url('${getTripImage(data.viatge.destinacio, data.viatge.titol)}')`;
         document.getElementById('detail-destinacio').textContent = data.viatge.destinacio;
@@ -2120,7 +2315,7 @@
         document.getElementById('detail-dates').innerHTML = `${formatDate(data.viatge.data_inicial)} <b>→</b> ${formatDate(data.viatge.data_final)}`;
 
         document.getElementById('sum-nits').textContent = String(data.resum.nits_viatge);
-        document.getElementById('sum-cost').textContent = `${data.resum.cost_total_allotjament.toLocaleString('ca-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+        document.getElementById('sum-cost').textContent = `${Number(data.resum.cost_total_allotjament).toLocaleString('ca-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
         document.getElementById('sum-stays-count').textContent = `${data.allotjaments.length} ${data.allotjaments.length === 1 ? 'reserva afegida' : 'reserves afegides'}`;
         document.getElementById('sum-places').textContent = String(data.resum.total_llocs);
 
@@ -2160,14 +2355,25 @@
             const priceEl = document.createElement('strong');
             priceEl.textContent = `${Number(a.preu).toLocaleString('ca-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 
+            const actionsWrap = document.createElement('div');
+            actionsWrap.className = 'card-inline-actions';
+
+            const btnEdit = document.createElement('button');
+            btnEdit.type = 'button';
+            btnEdit.className = 'edit-text';
+            btnEdit.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 20 4.2-1 10.6-10.6a2 2 0 0 0-2.8-2.8L5.4 16.2 4 20Z"/><path d="m14.5 7.1 2.8 2.8"/></svg> Editar`;
+            btnEdit.addEventListener('click', () => startEditAllotjament(a));
+
             const btnDel = document.createElement('button');
             btnDel.type = 'button';
+            btnDel.className = 'delete-text';
             btnDel.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/></svg> Eliminar`;
             btnDel.addEventListener('click', async () => {
               hideAlert();
               if (!window.confirm(`Eliminar l’allotjament "${a.nom}"?`)) return;
               try {
                 await apiRequest('DELETE', `/api/detall?recurs=allotjament&id=${encodeURIComponent(a.id)}`);
+                if (document.getElementById('allot-id').value === String(a.id)) resetAllotjamentForm();
                 showAlert('Allotjament eliminat correctament.', 'success');
                 await openDetail(activeViatgeId);
               } catch (err) {
@@ -2175,7 +2381,8 @@
               }
             });
 
-            side.append(priceEl, btnDel);
+            actionsWrap.append(btnEdit, btnDel);
+            side.append(priceEl, actionsWrap);
             card.append(main, side);
             allotList.append(card);
           }
@@ -2191,41 +2398,93 @@
     document.getElementById('allotjament-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       hideAlert();
+      const submitBtn = document.getElementById('btn-submit-allot');
+      const allotId = document.getElementById('allot-id').value;
+      const nom = document.getElementById('allot-nom').value.trim();
+      const adreca = document.getElementById('allot-adreca').value.trim();
+      const data_entrada = document.getElementById('allot-entrada').value;
+      const data_sortida = document.getElementById('allot-sortida').value;
+      const preu = Number(document.getElementById('allot-preu').value);
+
+      if (!nom || !adreca || !data_entrada || !data_sortida) {
+        return showAlert('Cal omplir tots els camps de l’allotjament.');
+      }
+      if (data_sortida <= data_entrada) {
+        return showAlert('La data de sortida ha de ser posterior a la d’entrada.');
+      }
+      if (activeViatgeDates.data_inicial && activeViatgeDates.data_final) {
+        if (data_entrada < activeViatgeDates.data_inicial || data_sortida > activeViatgeDates.data_final) {
+          return showAlert('Les dates de l’allotjament han d’estar dins del període del viatge.');
+        }
+      }
+      if (Number.isNaN(preu) || preu < 0) {
+        return showAlert('El preu no pot ser negatiu.');
+      }
+
+      const payload = {
+        recurs: 'allotjament',
+        viatge_id: activeViatgeId,
+        nom,
+        adreca,
+        data_entrada,
+        data_sortida,
+        preu
+      };
+
+      submitBtn.disabled = true;
       try {
-        await apiRequest('POST', '/api/detall', {
-          recurs: 'allotjament',
-          viatge_id: activeViatgeId,
-          nom: document.getElementById('allot-nom').value.trim(),
-          adreca: document.getElementById('allot-adreca').value.trim(),
-          data_entrada: document.getElementById('allot-entrada').value,
-          data_sortida: document.getElementById('allot-sortida').value,
-          preu: document.getElementById('allot-preu').value
-        });
-        e.target.reset();
-        document.getElementById('allot-preu').value = '0.00';
-        showAlert('Allotjament afegit correctament.', 'success');
+        if (allotId) {
+          await apiRequest('PUT', '/api/detall', { ...payload, id: allotId });
+          showAlert('Allotjament actualitzat correctament.', 'success');
+        } else {
+          await apiRequest('POST', '/api/detall', payload);
+          showAlert('Allotjament afegit correctament.', 'success');
+        }
+        resetAllotjamentForm();
         await openDetail(activeViatgeId);
       } catch (err) {
         showAlert(err.message);
+      } finally {
+        submitBtn.disabled = false;
       }
     });
 
     document.getElementById('lloc-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       hideAlert();
+      const submitBtn = document.getElementById('btn-submit-lloc');
+      const llocId = document.getElementById('lloc-id').value;
+      const nom_lloc = document.getElementById('lloc-nom').value.trim();
+      const categoria = document.getElementById('lloc-categoria').value;
+      const notes = document.getElementById('lloc-notes').value.trim();
+
+      if (!nom_lloc) {
+        return showAlert('Cal indicar el nom del lloc.');
+      }
+
+      const payload = {
+        recurs: 'lloc',
+        viatge_id: activeViatgeId,
+        nom_lloc,
+        categoria,
+        notes
+      };
+
+      submitBtn.disabled = true;
       try {
-        await apiRequest('POST', '/api/detall', {
-          recurs: 'lloc',
-          viatge_id: activeViatgeId,
-          nom_lloc: document.getElementById('lloc-nom').value.trim(),
-          categoria: document.getElementById('lloc-categoria').value,
-          notes: document.getElementById('lloc-notes').value.trim()
-        });
-        e.target.reset();
-        showAlert('Lloc afegit correctament.', 'success');
+        if (llocId) {
+          await apiRequest('PUT', '/api/detall', { ...payload, id: llocId });
+          showAlert('Lloc actualitzat correctament.', 'success');
+        } else {
+          await apiRequest('POST', '/api/detall', payload);
+          showAlert('Lloc afegit correctament.', 'success');
+        }
+        resetLlocForm();
         await openDetail(activeViatgeId);
       } catch (err) {
         showAlert(err.message);
+      } finally {
+        submitBtn.disabled = false;
       }
     });
 
