@@ -36,7 +36,7 @@ export default async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       const destino = (req.query?.destinacio || '').trim();
-      let url = `${SUPABASE_URL}/rest/v1/viatges?select=*&order=data_inicial.asc`;
+      let url = `${SUPABASE_URL}/rest/v1/viatges?usuari_id=eq.${encodeURIComponent(user.id)}&select=*&order=data_inicial.asc`;
       if (destino) {
         url += `&destinacio=ilike.*${encodeURIComponent(destino)}*`;
       }
@@ -87,24 +87,32 @@ export default async function handler(req, res) {
       if (!id || !t || !d || !data_inicial || !data_final) {
         return res.status(400).json({ error: 'Falten dades obligatòries per actualitzar el viatge.' });
       }
+      if (t.length > 150 || d.length > 150) {
+        return res.status(400).json({ error: 'El títol i la destinació no poden superar els 150 caràcters.' });
+      }
       if (data_final < data_inicial) {
         return res.status(400).json({ error: 'La data final no pot ser anterior a la data inicial.' });
       }
 
-      const r = await fetch(`${SUPABASE_URL}/rest/v1/viatges?id=eq.${encodeURIComponent(id)}`, {
-        method: 'PATCH',
-        headers: restHeaders,
-        body: JSON.stringify({
-          titol: t,
-          destinacio: d,
-          data_inicial,
-          data_final
-        })
-      });
+      const r = await fetch(
+        `${SUPABASE_URL}/rest/v1/viatges?id=eq.${encodeURIComponent(id)}&usuari_id=eq.${encodeURIComponent(user.id)}`,
+        {
+          method: 'PATCH',
+          headers: restHeaders,
+          body: JSON.stringify({
+            titol: t,
+            destinacio: d,
+            data_inicial,
+            data_final
+          })
+        }
+      );
 
       const data = await r.json();
       if (!r.ok) return res.status(r.status).json({ error: data.message || 'No s’ha pogut modificar el viatge.' });
-      return res.status(200).json(Array.isArray(data) ? data[0] : data);
+      const updated = Array.isArray(data) ? data[0] : data;
+      if (!updated) return res.status(404).json({ error: 'No s’ha trobat el viatge o no tens permís per modificar-lo.' });
+      return res.status(200).json(updated);
     }
 
     if (req.method === 'DELETE') {
@@ -113,16 +121,25 @@ export default async function handler(req, res) {
         return res.status(400).json({ error: 'Cal indicar l’identificador del viatge a eliminar.' });
       }
 
-      const r = await fetch(`${SUPABASE_URL}/rest/v1/viatges?id=eq.${encodeURIComponent(id)}`, {
-        method: 'DELETE',
-        headers: restHeaders
-      });
+      const r = await fetch(
+        `${SUPABASE_URL}/rest/v1/viatges?id=eq.${encodeURIComponent(id)}&usuari_id=eq.${encodeURIComponent(user.id)}`,
+        {
+          method: 'DELETE',
+          headers: restHeaders
+        }
+      );
 
       if (!r.ok) {
         const errData = await r.json().catch(() => ({}));
         return res.status(r.status).json({ error: errData.message || 'No s’ha pogut eliminar el viatge.' });
       }
-      return res.status(200).json({ ok: true });
+
+      const deleted = await r.json().catch(() => []);
+      if (!Array.isArray(deleted) || deleted.length === 0) {
+        return res.status(404).json({ error: 'No s’ha trobat el viatge o no tens permís per eliminar-lo.' });
+      }
+
+      return res.status(200).json({ ok: true, deleted: deleted[0] });
     }
 
     return res.status(405).json({ error: 'Mètode no permès.' });
