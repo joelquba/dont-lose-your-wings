@@ -67,7 +67,13 @@ export default async function handler(req, res) {
         const errData = await r.json().catch(() => ({}));
         return res.status(r.status).json({ error: errData.message || 'No s’ha pogut eliminar l’usuari.' });
       }
-      return res.status(200).json({ ok: true });
+
+      const deleted = await r.json().catch(() => []);
+      if (!Array.isArray(deleted) || deleted.length === 0) {
+        return res.status(404).json({ error: 'No s’ha trobat l’usuari o no tens permís per eliminar-lo.' });
+      }
+
+      return res.status(200).json({ ok: true, deleted: deleted[0] });
     }
 
     return res.status(405).json({ error: 'Mètode no permès.' });
