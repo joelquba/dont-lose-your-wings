@@ -33,18 +33,28 @@ export default async function handler(req, res) {
     return diff > 0 ? diff : 0;
   }
 
+  async function getAuthorizedViatge(viatgeId) {
+    const vResp = await fetch(`${SUPABASE_URL}/rest/v1/viatges?id=eq.${encodeURIComponent(viatgeId)}&select=*`, {
+      headers: restHeaders
+    });
+    const vData = await vResp.json();
+    if (!vResp.ok) {
+      return { errorStatus: vResp.status, errorMessage: vData.message || 'Error en carregar el viatge.' };
+    }
+    const viatge = Array.isArray(vData) ? vData[0] : null;
+    if (!viatge) {
+      return { errorStatus: 404, errorMessage: 'No s’ha trobat el viatge o no tens permís per veure’l.' };
+    }
+    return { viatge };
+  }
+
   try {
     if (req.method === 'GET') {
       const viatgeId = req.query?.viatge_id;
       if (!viatgeId) return res.status(400).json({ error: 'Cal indicar viatge_id.' });
 
-      const vResp = await fetch(`${SUPABASE_URL}/rest/v1/viatges?id=eq.${encodeURIComponent(viatgeId)}&select=*`, {
-        headers: restHeaders
-      });
-      const vData = await vResp.json();
-      if (!vResp.ok) return res.status(vResp.status).json({ error: vData.message || 'Error en carregar el viatge.' });
-      const viatge = Array.isArray(vData) ? vData[0] : null;
-      if (!viatge) return res.status(404).json({ error: 'No s’ha trobat el viatge o no tens permís per veure’l.' });
+      const { viatge, errorStatus, errorMessage } = await getAuthorizedViatge(viatgeId);
+      if (!viatge) return res.status(errorStatus).json({ error: errorMessage });
 
       const [aResp, lResp] = await Promise.all([
         fetch(`${SUPABASE_URL}/rest/v1/allotjaments?viatge_id=eq.${encodeURIComponent(viatgeId)}&select=*&order=data_entrada.asc`, { headers: restHeaders }),
@@ -82,12 +92,8 @@ export default async function handler(req, res) {
       const { recurs, viatge_id } = req.body || {};
       if (!viatge_id) return res.status(400).json({ error: 'Falta viatge_id.' });
 
-      const vResp = await fetch(`${SUPABASE_URL}/rest/v1/viatges?id=eq.${encodeURIComponent(viatge_id)}&select=*`, {
-        headers: restHeaders
-      });
-      const vData = await vResp.json();
-      const viatge = Array.isArray(vData) ? vData[0] : null;
-      if (!viatge) return res.status(403).json({ error: 'No tens permís sobre aquest viatge.' });
+      const { viatge, errorStatus, errorMessage } = await getAuthorizedViatge(viatge_id);
+      if (!viatge) return res.status(errorStatus === 404 ? 403 : errorStatus).json({ error: errorMessage });
 
       if (recurs === 'allotjament') {
         const nom = String(req.body.nom || '').trim();
@@ -103,7 +109,6 @@ export default async function handler(req, res) {
         if (data_sortida <= data_entrada) {
           return res.status(400).json({ error: 'La data de sortida ha de ser posterior a la d’entrada.' });
         }
-        // Regla R-2: dates dins del període del viatge
         if (data_entrada < viatge.data_inicial || data_sortida > viatge.data_final) {
           return res.status(400).json({
             error: `Les dates de l’allotjament han d’estar dins del període del viatge (${viatge.data_inicial} a ${viatge.data_final}).`
@@ -142,6 +147,81 @@ export default async function handler(req, res) {
       }
 
       return res.status(400).json({ error: 'Tipus de recurs no vàlid.' });
+    }
+
+    if (req.method === 'PUT') {
+      const { recurs, id, viatge_id } = req.body || {};
+      if (!id || !recurs) {
+        return res.status(400).json({ error: 'Falten id o recurs per actualitzar.' });
+      }
+
+      if (viatge_id) {
+        const { viatge, errorStatus, errorMessage } = await getAuthorizedViatge(viatge_id);
+        if (!viatge) return res.status(errorStatus === 404 ? 403 : errorStatus).json({ error: errorMessage });
+
+        if (recurs === 'allotjament') {
+          const nom = String(req.body.nom || '').trim();
+          const adreca = String(req.body.adreca || '').trim();
+          const data_entrada = req.body.data_entrada;
+          const data_sortida = req.body.data_sortida;
+          const preu = Number(req.body.preu);
+
+          if (!nom || !adreca || !data_entrada || !data_sortida || Number.isNaN(preu)) {
+            return res.status(400).json({ error: 'Cal omplir tots els camps de l’allotjament.' });
+          }
+          if (preu < 0) return res.status(400).json({ error: 'El preu no pot ser negatiu.' });
+          if (data_sortida <= data_entrada) {
+            return res.status(400).json({ error: 'La data de sortida ha de ser posterior a la d’entrada.' });
+          }
+          if (data_entrada < viatge.data_inicial || data_sortida > viatge.data_final) {
+            return res.status(400).json({
+              error: `Les dates de l’allotjament han d’estar dins del període del viatge (${viatge.data_inicial} a ${viatge.data_final}).`
+            });
+          }
+
+          const r = await fetch(
+            `${SUPABASE_URL}/rest/v1/allotjaments?id=eq.${encodeURIComponent(id)}&viatge_id=eq.${encodeURIComponent(viatge_id)}`,
+            {
+              method: 'PATCH',
+              headers: restHeaders,
+              body: JSON.stringify({ nom, adreca, data_entrada, data_sortida, preu })
+            }
+          );
+          const d = await r.json();
+          if (!r.ok) return res.status(r.status).json({ error: d.message || 'Error en actualitzar l’allotjament.' });
+          const updated = Array.isArray(d) ? d[0] : d;
+          if (!updated) return res.status(404).json({ error: 'No s’ha trobat l’allotjament.' });
+          return res.status(200).json(updated);
+        }
+
+        if (recurs === 'lloc') {
+          const nom_lloc = String(req.body.nom_lloc || '').trim();
+          const categoria = String(req.body.categoria || 'Altres').trim();
+          const notes = String(req.body.notes || '').trim();
+          const categoriesValides = ['Cultura', 'Gastronomia', 'Natura', 'Oci', 'Altres'];
+
+          if (!nom_lloc) return res.status(400).json({ error: 'Cal indicar el nom del lloc.' });
+          if (!categoriesValides.includes(categoria)) {
+            return res.status(400).json({ error: 'Categoria no vàlida.' });
+          }
+
+          const r = await fetch(
+            `${SUPABASE_URL}/rest/v1/llocs_visitar?id=eq.${encodeURIComponent(id)}&viatge_id=eq.${encodeURIComponent(viatge_id)}`,
+            {
+              method: 'PATCH',
+              headers: restHeaders,
+              body: JSON.stringify({ nom_lloc, categoria, notes: notes || null })
+            }
+          );
+          const d = await r.json();
+          if (!r.ok) return res.status(r.status).json({ error: d.message || 'Error en actualitzar el lloc.' });
+          const updated = Array.isArray(d) ? d[0] : d;
+          if (!updated) return res.status(404).json({ error: 'No s’ha trobat el lloc.' });
+          return res.status(200).json(updated);
+        }
+      }
+
+      return res.status(400).json({ error: 'Paràmetres d’actualització incorrectes.' });
     }
 
     if (req.method === 'DELETE') {
