@@ -1897,6 +1897,10 @@
         return showAlert('La contrasenya ha de tenir com a mínim 8 caràcters.');
       }
 
+      if (isRegisterMode && !/(?=.*[A-Za-z])(?=.*\d)/.test(password)) {
+  return showAlert('La contrasenya ha de contenir lletres i números.');
+}
+
       submitBtn.disabled = true;
       try {
         if (isRegisterMode) {
